@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vago — Hôtels Last Minute</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --orange: #ff6b35; --orange-dark: #e55a25;
+    --orange-light: rgba(255,107,53,0.12);
+    --bg: #0a0a0f; --bg2: #111118; --bg3: #0d0d14;
+    --border: #1e1e2a; --text: #ffffff;
+    --text2: #aaaaaa; --text3: #555555;
+    --green: #50dc82; --red: #ff4444;
+    --card-radius: 16px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; }
+  body { background:var(--bg); font-family:'DM Sans',sans-serif; color:var(--text); min-height:100vh; overflow-x:hidden; }
+  #root { min-height:100vh; }
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+  @keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.3)} }
+  @keyframes pop { from{opacity:0;transform:scale(0.5)} to{opacity:1;transform:scale(1)} }
+  @keyframes spin { to{transform:rotate(360deg)} }
+
+  .fade-up   { animation:fadeUp .5s ease forwards; }
+  .fade-up-1 { animation:fadeUp .5s .1s ease both; }
+  .fade-up-2 { animation:fadeUp .5s .2s ease both; }
+  .fade-up-3 { animation:fadeUp .5s .3s ease both; }
+  .fade-up-4 { animation:fadeUp .5s .4s ease both; }
+  .fade-up-5 { animation:fadeUp .5s .5s ease both; }
+
+  /* NAV */
+  .nav { position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(10,10,15,0.85);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);padding:0 24px;height:60px;display:flex;align-items:center;justify-content:space-between; }
+  .nav-logo { font-family:'Syne',sans-serif;font-size:22px;font-weight:800;cursor:pointer; }
+  .nav-logo span { color:var(--orange); }
+  .nav-links { display:flex;gap:24px;align-items:center; }
+  .nav-link { font-size:13px;color:var(--text3);cursor:pointer;transition:color .2s;font-family:'Syne',sans-serif;letter-spacing:.05em; }
+  .nav-link:hover { color:var(--text); }
+  .nav-btn { background:var(--orange);color:#fff;border:none;border-radius:8px;padding:8px 18px;font-size:12px;font-family:'Syne',sans-serif;font-weight:600;cursor:pointer;letter-spacing:.05em;transition:background .2s; }
+  .nav-btn:hover { background:var(--orange-dark); }
+  .nav-user { display:flex;align-items:center;gap:10px; }
+  .nav-user-name { font-size:12px;color:var(--text2); }
+  .nav-logout { font-size:11px;color:var(--text3);cursor:pointer;padding:6px 12px;border:1px solid var(--border);border-radius:8px;transition:all .2s; }
+  .nav-logout:hover { color:var(--text);border-color:var(--text3); }
+
+  /* LOADING */
+  .loading { display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;gap:16px; }
+  .spinner { width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--orange);border-radius:50%;animation:spin .8s linear infinite; }
+  .loading-text { font-size:13px;color:var(--text3); }
+
+  /* ERROR / TOAST */
+  .toast { position:fixed;bottom:24px;right:24px;background:#222;border:1px solid var(--border);border-radius:12px;padding:12px 18px;font-size:13px;color:var(--text);z-index:999;animation:fadeUp .3s ease; }
+  .toast.error { border-color:rgba(255,68,68,.4);color:#ff8888; }
+  .toast.success { border-color:rgba(80,220,130,.4);color:#50dc82; }
+
+  /* PAGE */
+  .page { padding-top:60px;min-height:100vh; }
+
+  /* HOME HERO */
+  .home-hero { position:relative;overflow:hidden;min-height:calc(100vh - 60px);display:flex;align-items:center;justify-content:center; }
+  .hero-bg { position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(255,107,53,.15) 0%,transparent 70%),radial-gradient(ellipse 60% 50% at 80% 80%,rgba(120,60,255,.08) 0%,transparent 60%),var(--bg); }
+  .hero-grid { position:absolute;inset:0;background-image:linear-gradient(rgba(255,107,53,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,107,53,.04) 1px,transparent 1px);background-size:60px 60px;mask-image:radial-gradient(ellipse 80% 80% at 50% 50%,black 30%,transparent 100%); }
+  .hero-content { position:relative;z-index:1;text-align:center;padding:40px 24px;max-width:700px; }
+  .hero-badge { display:inline-flex;align-items:center;gap:8px;background:rgba(255,107,53,.1);border:1px solid rgba(255,107,53,.25);border-radius:30px;padding:6px 16px;font-size:11px;color:var(--orange);font-family:'Syne',sans-serif;letter-spacing:.12em;text-transform:uppercase;margin-bottom:24px; }
+  .hero-dot { width:6px;height:6px;background:var(--orange);border-radius:50%;animation:pulse 1.5s infinite; }
+  .hero-title { font-family:'Syne',sans-serif;font-size:clamp(36px,6vw,68px);font-weight:800;line-height:1.0;margin-bottom:20px;letter-spacing:-.02em; }
+  .hero-title .accent { color:var(--orange); }
+  .hero-sub { font-size:16px;color:var(--text2);line-height:1.6;margin-bottom:40px;max-width:500px;margin-left:auto;margin-right:auto; }
+  .search-box { background:var(--bg2);border:1px solid var(--border);border-radius:20px;padding:8px 8px 8px 20px;display:flex;align-items:center;gap:12px;max-width:560px;margin:0 auto 16px;box-shadow:0 20px 60px rgba(0,0,0,.4); }
+  .search-icon { font-size:18px;flex-shrink:0; }
+  .search-input { flex:1;background:transparent;border:none;outline:none;font-size:15px;color:var(--text);font-family:'DM Sans',sans-serif; }
+  .search-input::placeholder { color:var(--text3); }
+  .search-btn { background:var(--orange);color:#fff;border:none;border-radius:14px;padding:12px 24px;font-family:'Syne',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:background .2s;white-space:nowrap;letter-spacing:.05em; }
+  .search-btn:hover { background:var(--orange-dark); }
+  .city-chips { display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:60px; }
+  .city-chip { background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:30px;padding:7px 16px;font-size:12px;color:var(--text2);cursor:pointer;transition:all .2s;font-family:'Syne',sans-serif; }
+  .city-chip:hover,.city-chip.active { background:var(--orange-light);border-color:rgba(255,107,53,.4);color:var(--orange); }
+  .hero-stats { display:flex;gap:40px;justify-content:center; }
+  .hero-stat-n { font-family:'Syne',sans-serif;font-size:32px;font-weight:800;color:var(--text);display:block; }
+  .hero-stat-n .os { color:var(--orange); }
+  .hero-stat-l { font-size:12px;color:var(--text3);margin-top:2px; }
+
+  /* SECTIONS */
+  .section { padding:60px 24px;max-width:1100px;margin:0 auto; }
+  .section-header { display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:28px; }
+  .section-title { font-family:'Syne',sans-serif;font-size:24px;font-weight:700; }
+  .section-title span { color:var(--orange); }
+  .section-link { font-size:12px;color:var(--orange);cursor:pointer;font-family:'Syne',sans-serif; }
+  .hotels-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px; }
+
+  /* HOTEL CARD */
+  .hotel-card { background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-radius);overflow:hidden;cursor:pointer;transition:transform .25s,box-shadow .25s,border-color .25s; }
+  .hotel-card:hover { transform:translateY(-4px);box-shadow:0 20px 50px rgba(0,0,0,.4);border-color:rgba(255,107,53,.3); }
+  .hotel-card-img { height:180px;position:relative;display:flex;align-items:center;justify-content:center;font-size:50px;overflow:hidden; }
+  .hc-img-1 { background:linear-gradient(135deg,#1a1025 0%,#2d1f3d 100%); }
+  .hc-img-2 { background:linear-gradient(135deg,#0f2040 0%,#1a3060 100%); }
+  .hc-img-3 { background:linear-gradient(135deg,#0f1f1a 0%,#1a3028 100%); }
+  .hc-img-4 { background:linear-gradient(135deg,#1f1a0f 0%,#3d2d0a 100%); }
+  .hotel-card-img img { width:100%;height:100%;object-fit:cover;position:absolute;inset:0; }
+  .hotel-discount { position:absolute;top:12px;left:12px;background:var(--orange);color:#fff;border-radius:8px;padding:4px 10px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700; }
+  .hotel-rooms-left { position:absolute;bottom:12px;right:12px;background:rgba(255,60,60,.85);color:#fff;border-radius:6px;padding:3px 8px;font-size:10px;font-weight:500; }
+  .hotel-card-body { padding:16px; }
+  .hotel-card-row1 { display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px; }
+  .hotel-card-name { font-family:'Syne',sans-serif;font-size:15px;font-weight:600;color:var(--text); }
+  .hotel-card-prices { text-align:right; }
+  .hotel-price-old { font-size:11px;color:var(--text3);text-decoration:line-through; }
+  .hotel-price-new { font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:var(--orange); }
+  .hotel-price-night { font-size:10px;color:var(--text3); }
+  .hotel-card-row2 { display:flex;align-items:center;gap:10px; }
+  .hotel-stars { color:#f0a500;font-size:11px;letter-spacing:2px; }
+  .hotel-city,.hotel-dist { font-size:11px;color:var(--text3); }
+
+  /* EMPTY STATE */
+  .empty { text-align:center;padding:60px 20px; }
+  .empty-icon { font-size:48px;margin-bottom:16px; }
+  .empty-title { font-family:'Syne',sans-serif;font-size:20px;font-weight:700;margin-bottom:8px; }
+  .empty-sub { font-size:13px;color:var(--text3); }
+
+  /* RESULTS */
+  .results-page { padding:80px 24px 40px;max-width:1100px;margin:0 auto; }
+  .results-title { font-family:'Syne',sans-serif;font-size:28px;font-weight:700;margin-bottom:4px; }
+  .results-sub { font-size:13px;color:var(--text3);margin-bottom:20px; }
+  .results-sub span { color:var(--orange); }
+  .filters-bar { display:flex;gap:8px;margin-bottom:24px;flex-wrap:wrap; }
+  .filter-chip { background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:30px;padding:7px 14px;font-size:11px;color:var(--text2);cursor:pointer;font-family:'Syne',sans-serif;transition:all .2s; }
+  .filter-chip:hover,.filter-chip.active { background:var(--orange-light);border-color:rgba(255,107,53,.4);color:var(--orange); }
+
+  /* DETAIL */
+  .detail-page { padding:80px 0 40px; }
+  .detail-hero { height:380px;position:relative;display:flex;align-items:center;justify-content:center;font-size:80px;overflow:hidden; }
+  .detail-hero img { width:100%;height:100%;object-fit:cover;position:absolute;inset:0; }
+  .detail-hero-overlay { position:absolute;inset:0;background:linear-gradient(to bottom,transparent 30%,var(--bg) 100%); }
+  .detail-back { position:absolute;top:20px;left:24px;background:rgba(0,0,0,.5);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.1);border-radius:30px;padding:8px 16px;font-size:13px;color:var(--text2);cursor:pointer;display:flex;align-items:center;gap:6px;transition:color .2s; }
+  .detail-back:hover { color:var(--text); }
+  .detail-body { max-width:860px;margin:0 auto;padding:0 24px; }
+  .detail-top { display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;gap:20px; }
+  .detail-name { font-family:'Syne',sans-serif;font-size:32px;font-weight:800;line-height:1.1;margin-bottom:8px; }
+  .detail-meta { display:flex;align-items:center;gap:12px; }
+  .detail-stars { color:#f0a500;font-size:14px;letter-spacing:3px; }
+  .detail-city { font-size:13px;color:var(--text3); }
+  .detail-price-box { text-align:right;flex-shrink:0; }
+  .detail-price-was { font-size:14px;color:var(--text3);text-decoration:line-through;margin-bottom:2px; }
+  .detail-price-now { font-family:'Syne',sans-serif;font-size:40px;font-weight:800;color:var(--orange);line-height:1; }
+  .detail-price-night { font-size:12px;color:var(--text3); }
+  .detail-discount-badge { display:inline-block;background:var(--orange);color:#fff;border-radius:8px;padding:4px 12px;font-family:'Syne',sans-serif;font-size:14px;font-weight:700;margin-top:6px; }
+  .detail-tags { display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px; }
+  .detail-tag { background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:8px;padding:6px 14px;font-size:12px;color:var(--text2); }
+  .detail-amenities { display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:24px; }
+  .amenity-box { background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:var(--text3);text-align:center; }
+  .amenity-box-icon { font-size:20px; }
+  .detail-urgency { background:rgba(255,60,60,.08);border:1px solid rgba(255,60,60,.2);border-radius:12px;padding:14px 18px;display:flex;align-items:center;gap:12px;margin-bottom:24px; }
+  .urgency-dot { width:8px;height:8px;background:var(--red);border-radius:50%;animation:pulse 1.4s infinite;flex-shrink:0; }
+  .urgency-text { font-size:13px;color:#ff8888;line-height:1.5; }
+  .urgency-text strong { color:var(--red); }
+  .detail-book-btn { width:100%;background:linear-gradient(135deg,var(--orange),#ff4500);color:#fff;border:none;border-radius:14px;padding:18px;font-family:'Syne',sans-serif;font-size:16px;font-weight:700;cursor:pointer;letter-spacing:.05em;transition:opacity .2s; }
+  .detail-book-btn:hover { opacity:.9; }
+
+  /* ROOMS SELECTOR */
+  .rooms-section { margin-bottom:24px; }
+  .rooms-title { font-family:'Syne',sans-serif;font-size:16px;font-weight:600;margin-bottom:12px; }
+  .room-option { background:rgba(255,255,255,.03);border:1.5px solid var(--border);border-radius:12px;padding:14px 16px;cursor:pointer;transition:all .2s;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center; }
+  .room-option:hover { border-color:rgba(255,107,53,.3); }
+  .room-option.selected { border-color:var(--orange);background:var(--orange-light); }
+  .room-type { font-size:14px;font-weight:500; }
+  .room-dispo { font-size:11px;color:var(--red);margin-top:3px; }
+  .room-price { text-align:right; }
+  .room-price-old { font-size:11px;color:var(--text3);text-decoration:line-through; }
+  .room-price-new { font-family:'Syne',sans-serif;font-size:18px;font-weight:700;color:var(--orange); }
+
+  /* PAYMENT */
+  .payment-page { padding:80px 24px 40px;max-width:560px;margin:0 auto; }
+  .payment-title { font-family:'Syne',sans-serif;font-size:28px;font-weight:700;margin-bottom:6px; }
+  .payment-sub { font-size:13px;color:var(--text3);margin-bottom:28px; }
+  .pay-summary { background:var(--orange-light);border:1px solid rgba(255,107,53,.25);border-radius:14px;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;margin-bottom:24px; }
+  .pay-sum-hotel { font-family:'Syne',sans-serif;font-size:14px;font-weight:600;margin-bottom:3px; }
+  .pay-sum-info { font-size:11px;color:var(--text3); }
+  .pay-sum-price { font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:var(--orange); }
+  .pay-section { margin-bottom:20px; }
+  .pay-section-label { font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;font-family:'Syne',sans-serif;margin-bottom:10px; }
+  .pay-methods { display:flex;gap:10px; }
+  .pay-method { flex:1;background:rgba(255,255,255,.04);border:1.5px solid var(--border);border-radius:12px;padding:12px 8px;text-align:center;cursor:pointer;transition:all .2s;display:flex;flex-direction:column;align-items:center;gap:4px; }
+  .pay-method.active { background:var(--orange-light);border-color:rgba(255,107,53,.5); }
+  .pay-method-icon { font-size:20px; }
+  .pay-method-label { font-size:10px;color:var(--text3);font-family:'Syne',sans-serif; }
+  .pay-method.active .pay-method-label { color:var(--orange); }
+  .pay-form { display:flex;flex-direction:column;gap:10px; }
+  .pay-field-group { display:flex;gap:10px; }
+  .pay-field { flex:1;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:10px;padding:0 14px;height:52px;display:flex;flex-direction:column;justify-content:center;transition:border-color .2s; }
+  .pay-field:focus-within { border-color:rgba(255,107,53,.5); }
+  .pay-field-label { font-size:9px;color:var(--text3);margin-bottom:3px;font-family:'Syne',sans-serif;letter-spacing:.06em;text-transform:uppercase; }
+  .pay-field input { background:transparent;border:none;outline:none;font-size:14px;color:var(--text);font-family:'DM Sans',sans-serif;width:100%; }
+  .pay-field input::placeholder { color:var(--text3); }
+  .pay-secure { display:flex;align-items:center;justify-content:center;gap:6px;padding:12px; }
+  .pay-secure-text { font-size:11px;color:var(--text3); }
+  .pay-btn { width:100%;background:linear-gradient(135deg,var(--orange),#ff4500);color:#fff;border:none;border-radius:14px;padding:18px;font-family:'Syne',sans-serif;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:.05em;transition:opacity .2s; }
+  .pay-btn:hover { opacity:.9; }
+  .pay-btn:disabled { opacity:.5;cursor:not-allowed; }
+
+  /* CONFIRM */
+  .confirm-page { padding:80px 24px 40px;max-width:480px;margin:0 auto;text-align:center; }
+  .confirm-icon { width:90px;height:90px;margin:0 auto 24px;background:rgba(80,220,130,.12);border:2px solid rgba(80,220,130,.4);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:36px;animation:pop .5s cubic-bezier(.34,1.56,.64,1) forwards; }
+  .confirm-title { font-family:'Syne',sans-serif;font-size:32px;font-weight:800;margin-bottom:10px; }
+  .confirm-sub { font-size:14px;color:var(--text2);line-height:1.6;margin-bottom:32px; }
+  .confirm-ref { background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:20px 24px;margin-bottom:20px;text-align:left; }
+  .confirm-ref-label { font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;font-family:'Syne',sans-serif;margin-bottom:6px; }
+  .confirm-ref-code { font-family:'Syne',sans-serif;font-size:26px;font-weight:700;color:var(--orange);letter-spacing:.15em; }
+  .confirm-details { background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:16px 20px;margin-bottom:28px;display:flex;flex-direction:column;gap:10px; }
+  .confirm-row { display:flex;justify-content:space-between; }
+  .confirm-key { font-size:12px;color:var(--text3); }
+  .confirm-val { font-size:12px;color:var(--text);font-weight:500; }
+  .confirm-btn-primary { width:100%;background:linear-gradient(135deg,var(--orange),#ff4500);color:#fff;border:none;border-radius:14px;padding:16px;font-family:'Syne',sans-serif;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:10px; }
+  .confirm-btn-secondary { width:100%;background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--text2);border-radius:14px;padding:15px;font-size:13px;cursor:pointer;transition:background .2s; }
+  .confirm-btn-secondary:hover { background:rgba(255,255,255,.08); }
+
+  /* AUTH MODAL */
+  .modal-overlay { position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px; }
+  .modal { background:var(--bg2);border:1px solid var(--border);border-radius:20px;padding:32px;width:100%;max-width:420px;position:relative; }
+  .modal-close { position:absolute;top:16px;right:16px;background:none;border:none;color:var(--text3);font-size:20px;cursor:pointer;transition:color .2s; }
+  .modal-close:hover { color:var(--text); }
+  .modal-title { font-family:'Syne',sans-serif;font-size:22px;font-weight:700;margin-bottom:6px; }
+  .modal-sub { font-size:13px;color:var(--text3);margin-bottom:24px; }
+  .modal-tabs { display:flex;border-bottom:1px solid var(--border);margin-bottom:24px; }
+  .modal-tab { flex:1;padding:10px;text-align:center;font-size:12px;font-family:'Syne',sans-serif;cursor:pointer;color:var(--text3);border-bottom:2px solid transparent;transition:all .2s; }
+  .modal-tab.active { color:var(--orange);border-bottom-color:var(--orange); }
+  .form-group { margin-bottom:14px; }
+  .form-label { font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;font-family:'Syne',sans-serif;margin-bottom:6px;display:block; }
+  .form-input { width:100%;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:10px;padding:12px 14px;font-size:14px;color:var(--text);font-family:'DM Sans',sans-serif;outline:none;transition:border-color .2s; }
+  .form-input:focus { border-color:rgba(255,107,53,.5); }
+  .form-select { width:100%;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:10px;padding:12px 14px;font-size:14px;color:var(--text);font-family:'DM Sans',sans-serif;outline:none;cursor:pointer; }
+  .form-select option { background:var(--bg2); }
+  .auth-btn { width:100%;background:linear-gradient(135deg,var(--orange),#ff4500);color:#fff;border:none;border-radius:12px;padding:14px;font-family:'Syne',sans-serif;font-size:14px;font-weight:700;cursor:pointer;margin-top:8px;transition:opacity .2s; }
+  .auth-btn:disabled { opacity:.5;cursor:not-allowed; }
+
+  /* FOOTER */
+  .footer { border-top:1px solid var(--border);padding:40px 24px;text-align:center; }
+  .footer-logo { font-family:'Syne',sans-serif;font-size:20px;font-weight:800;margin-bottom:8px; }
+  .footer-logo span { color:var(--orange); }
+  .footer-text { font-size:12px;color:var(--text3); }
+
+  @media(max-width:600px) {
+    .hero-stats{gap:24px} .hero-stat-n{font-size:24px}
+    .detail-top{flex-direction:column} .detail-amenities{grid-template-columns:repeat(2,1fr)}
+    .nav-links{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+
+// ─── SUPABASE CLIENT ───────────────────────────────────────────────────────
+const { createClient } = supabase;
+const sb = createClient(
+  'https://zhioxgpcehcakzkljev.supabase.co',
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpoaW94Z3BjZWhjYWt6a2xsamV2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3OTE2NTcsImV4cCI6MjA4OTM2NzY1N30._rKCpMl6FIMMn9l9bn03CmbHzQuHtJ_2-CTiVnMJGOw'
+);
+
+// ─── EMOJI MAP ─────────────────────────────────────────────────────────────
+const CITY_EMOJI = { Sousse:'🏖️', Tunis:'🏛️', Hammamet:'🌴', Monastir:'⛵', Djerba:'🌅' };
+const IMG_CLASSES = ['hc-img-1','hc-img-2','hc-img-3','hc-img-4'];
+const HOTEL_EMOJI = ['🏨','🌴','🏛️','🌅','🏖️','⭐'];
+
+function getImgClass(idx) { return IMG_CLASSES[idx % IMG_CLASSES.length]; }
+function getEmoji(idx) { return HOTEL_EMOJI[idx % HOTEL_EMOJI.length]; }
+function getDiscount(old_, new_) { return Math.round((1 - new_/old_)*100); }
+
+// ─── TOAST ─────────────────────────────────────────────────────────────────
+function Toast({ msg, type, onClose }) {
+  useEffect(() => { const t = setTimeout(onClose, 3000); return () => clearTimeout(t); }, []);
+  return <div className={`toast ${type}`}>{msg}</div>;
+}
+
+// ─── NAV ───────────────────────────────────────────────────────────────────
+function Nav({ screen, setScreen, user, onLoginClick, onLogout }) {
+  return (
+    <nav className="nav">
+      <div className="nav-logo" onClick={() => setScreen('home')}>Va<span>go</span></div>
+      <div className="nav-links">
+        <span className="nav-link" onClick={() => setScreen('home')}>Accueil</span>
+        <span className="nav-link" onClick={() => setScreen('results')}>Hôtels</span>
+      </div>
+      {user
+        ? <div className="nav-user">
+            <span className="nav-user-name">👤 {user.nom || user.email?.split('@')[0]}</span>
+            <span className="nav-logout" onClick={onLogout}>Déconnexion</span>
+          </div>
+        : <button className="nav-btn" onClick={onLoginClick}>Connexion</button>
+      }
+    </nav>
+  );
+}
+
+// ─── AUTH MODAL ────────────────────────────────────────────────────────────
+function AuthModal({ onClose, onSuccess, showToast }) {
+  const [tab, setTab] = useState('login');
+  const [loading, setLoading] = useState(false);
+  const [form, setForm] = useState({ email:'', password:'', nom:'', telephone:'', role:'client' });
+
+  const set = k => e => setForm(f => ({...f, [k]: e.target.value}));
+
+  const handleLogin = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await sb.auth.signInWithPassword({ email: form.email, password: form.password });
+      if (error) throw error;
+      const { data: profile } = await sb.from('profiles').select('*').eq('id', data.user.id).single();
+      onSuccess({ ...data.user, ...profile });
+      showToast('Bienvenue ! 🎉', 'success');
+      onClose();
+    } catch(e) { showToast(e.message, 'error'); }
+    finally { setLoading(false); }
+  };
+
+  const handleSignup = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await sb.auth.signUp({
+        email: form.email, password: form.password,
+        options: { data: { role: form.role, nom: form.nom, telephone: form.telephone } }
+      });
+      if (error) throw error;
+      showToast('Compte créé ! Vérifiez votre email.', 'success');
+      onClose();
+    } catch(e) { showToast(e.message, 'error'); }
+    finally { setLoading(false); }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal fade-up">
+        <button className="modal-close" onClick={onClose}>✕</button>
+        <div className="modal-title">Va<span style={{color:'var(--orange)'}}>go</span></div>
+        <div className="modal-sub">Réservez votre hôtel ce soir</div>
+        <div className="modal-tabs">
+          <div className={`modal-tab ${tab==='login'?'active':''}`} onClick={() => setTab('login')}>Connexion</div>
+          <div className={`modal-tab ${tab==='signup'?'active':''}`} onClick={() => setTab('signup')}>Inscription</div>
+        </div>
+        {tab === 'login' ? (
+          <>
+            <div className="form-group"><label className="form-label">Email</label><input className="form-input" type="email" placeholder="vous@email.com" value={form.email} onChange={set('email')}/></div>
+            <div className="form-group"><label className="form-label">Mot de passe</label><input className="form-input" type="password" placeholder="••••••••" value={form.password} onChange={set('password')}/></div>
+            <button className="auth-btn" disabled={loading} onClick={handleLogin}>{loading ? 'Connexion...' : 'Se connecter'}</button>
+          </>
+        ) : (
+          <>
+            <div className="form-group"><label className="form-label">Nom complet</label><input className="form-input" placeholder="Mohamed Ben Ali" value={form.nom} onChange={set('nom')}/></div>
+            <div className="form-group"><label className="form-label">Email</label><input className="form-input" type="email" placeholder="vous@email.com" value={form.email} onChange={set('email')}/></div>
+            <div className="form-group"><label className="form-label">Téléphone</label><input className="form-input" placeholder="+216 XX XXX XXX" value={form.telephone} onChange={set('telephone')}/></div>
+            <div className="form-group"><label className="form-label">Mot de passe</label><input className="form-input" type="password" placeholder="••••••••" value={form.password} onChange={set('password')}/></div>
+            <div className="form-group">
+              <label className="form-label">Je suis</label>
+              <select className="form-select" value={form.role} onChange={set('role')}>
+                <option value="client">Client — Je cherche un hôtel</option>
+                <option value="hotel">Hôtelier — Je gère un hôtel</option>
+              </select>
+            </div>
+            <button className="auth-btn" disabled={loading} onClick={handleSignup}>{loading ? 'Création...' : "Créer mon compte"}</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── HOTEL CARD ────────────────────────────────────────────────────────────
+function HotelCard({ hotel, idx, onClick }) {
+  const discount = getDiscount(hotel.prix_original || 290, hotel.prix_vago || 120);
+  const photo = hotel.photo_principale || hotel.hotel_photos?.[0]?.url;
+  return (
+    <div className={`hotel-card fade-up-${(idx%4)+1}`} onClick={() => onClick(hotel)}>
+      <div className={`hotel-card-img ${getImgClass(idx)}`}>
+        {photo ? <img src={photo} alt={hotel.nom}/> : <span>{getEmoji(idx)}</span>}
+        <div className="hotel-discount">-{discount}%</div>
+        {hotel.nb_disponibles && <div className="hotel-rooms-left">{hotel.nb_disponibles} chambres restantes</div>}
+      </div>
+      <div className="hotel-card-body">
+        <div className="hotel-card-row1">
+          <div className="hotel-card-name">{hotel.hotel_nom || hotel.nom}</div>
+          <div className="hotel-card-prices">
+            <div className="hotel-price-old">{hotel.prix_original || 290} TND</div>
+            <div className="hotel-price-new">{hotel.prix_vago || 120}</div>
+            <div className="hotel-price-night">TND / nuit</div>
+          </div>
+        </div>
+        <div className="hotel-card-row2">
+          <span className="hotel-stars">{"★".repeat(hotel.etoiles||4)}</span>
+          <span className="hotel-city">📍 {hotel.ville}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── HOME ──────────────────────────────────────────────────────────────────
+function HomePage({ setScreen, setQuery, setSelectedHotel, showToast }) {
+  const [query, setLocalQuery] = useState('');
+  const [activeCity, setActiveCity] = useState(null);
+  const [hotels, setHotels] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const cities = ['📍 Près de moi','Tunis','Sousse','Hammamet','Monastir','Djerba'];
+
+  useEffect(() => {
+    sb.from('hotels').select('*, hotel_photos(url, principale)').eq('actif', true).limit(4)
+      .then(({ data, error }) => {
+        if (error) { showToast('Erreur de chargement', 'error'); }
+        else setHotels(data || []);
+        setLoading(false);
+      });
+  }, []);
+
+  const handleSearch = () => {
+    setQuery(query || activeCity || 'Toute la Tunisie');
+    setScreen('results');
+  };
+
+  return (
+    <div className="page">
+      <div className="home-hero">
+        <div className="hero-bg"></div>
+        <div className="hero-grid"></div>
+        <div className="hero-content">
+          <div className="hero-badge fade-up"><div className="hero-dot"></div>Disponible ce soir</div>
+          <h1 className="hero-title fade-up-1">Trouvez votre hôtel<br/><span className="accent">ce soir</span> jusqu'à -70%</h1>
+          <p className="hero-sub fade-up-2">Des offres last minute exclusives dans les meilleurs hôtels de Tunisie. Réservez en 2 minutes.</p>
+          <div className="search-box fade-up-3">
+            <span className="search-icon">🔍</span>
+            <input className="search-input" placeholder="Tunis, Sousse, Hammamet…" value={query} onChange={e => setLocalQuery(e.target.value)} onKeyDown={e => e.key==='Enter'&&handleSearch()}/>
+            <button className="search-btn" onClick={handleSearch}>Rechercher</button>
+          </div>
+          <div className="city-chips fade-up-4">
+            {cities.map(c => <span key={c} className={`city-chip ${activeCity===c?'active':''}`} onClick={() => {setActiveCity(c);setLocalQuery(c);}}>{c}</span>)}
+          </div>
+          <div className="hero-stats fade-up-5">
+            <div><span className="hero-stat-n"><span className="os">340</span>+</span><div className="hero-stat-l">Hôtels partenaires</div></div>
+            <div><span className="hero-stat-n">-<span className="os">65</span>%</span><div className="hero-stat-l">Réduction moyenne</div></div>
+            <div><span className="hero-stat-n"><span className="os">2</span>min</span><div className="hero-stat-l">Pour réserver</div></div>
+          </div>
+        </div>
+      </div>
+      <div className="section">
+        <div className="section-header">
+          <div className="section-title">Offres du <span>soir</span></div>
+          <span className="section-link" onClick={() => setScreen('results')}>Voir tout →</span>
+        </div>
+        {loading ? <div className="loading"><div className="spinner"></div><div className="loading-text">Chargement des hôtels...</div></div>
+        : hotels.length === 0
+          ? <div className="empty"><div className="empty-icon">🏨</div><div className="empty-title">Aucun hôtel pour le moment</div><div className="empty-sub">Les hôtels partenaires apparaîtront ici</div></div>
+          : <div className="hotels-grid">{hotels.map((h,i) => <HotelCard key={h.id} hotel={h} idx={i} onClick={h => {setSelectedHotel(h);setScreen('detail');}}/>)}</div>
+        }
+      </div>
+      <footer className="footer">
+        <div className="footer-logo">Va<span>go</span></div>
+        <div className="footer-text">© 2025 Vago · Last minute hotels in Tunisia · contact@vago.tn</div>
+      </footer>
+    </div>
+  );
+}
+
+// ─── RESULTS ───────────────────────────────────────────────────────────────
+function ResultsPage({ query, setScreen, setSelectedHotel, showToast }) {
+  const [hotels, setHotels] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [activeFilter, setActiveFilter] = useState('Tous');
+  const filters = ['Tous','⭐ 5 étoiles','⭐ 4+','Sousse','Tunis','Hammamet'];
+
+  useEffect(() => {
+    let q = sb.from('hotels').select('*, hotel_photos(url,principale), rooms(*)').eq('actif', true);
+    const city = query.replace(/📍.*|Toute.*/, '').trim();
+    if (city && city.length > 2 && !city.includes('moi')) q = q.ilike('ville', `%${city}%`);
+    q.then(({ data, error }) => {
+      if (error) showToast('Erreur de chargement', 'error');
+      else setHotels(data || []);
+      setLoading(false);
+    });
+  }, [query]);
+
+  const filtered = hotels.filter(h => {
+    if (activeFilter === 'Tous') return true;
+    if (activeFilter === '⭐ 5 étoiles') return h.etoiles === 5;
+    if (activeFilter === '⭐ 4+') return h.etoiles >= 4;
+    return h.ville?.toLowerCase().includes(activeFilter.toLowerCase());
+  });
+
+  // Enrichir avec les infos de rooms
+  const hotelsEnriched = filtered.map(h => {
+    const room = h.rooms?.[0];
+    return { ...h, prix_original: room?.prix_original || 290, prix_vago: room?.prix_vago || 120, nb_disponibles: room?.nb_disponibles || 0 };
+  });
+
+  return (
+    <div className="page">
+      <div className="results-page">
+        <div className="fade-up">
+          <div className="results-title">Résultats pour "{query}"</div>
+          <div className="results-sub">Ce soir · <span>{filtered.length} hôtels disponibles</span></div>
+        </div>
+        <div className="filters-bar fade-up-1">
+          {filters.map(f => <span key={f} className={`filter-chip ${activeFilter===f?'active':''}`} onClick={() => setActiveFilter(f)}>{f}</span>)}
+        </div>
+        {loading ? <div className="loading"><div className="spinner"></div></div>
+        : hotelsEnriched.length === 0
+          ? <div className="empty"><div className="empty-icon">🔍</div><div className="empty-title">Aucun résultat</div><div className="empty-sub">Essayez une autre ville</div></div>
+          : <div className="hotels-grid">{hotelsEnriched.map((h,i) => <HotelCard key={h.id} hotel={h} idx={i} onClick={h => {setSelectedHotel(h);setScreen('detail');}}/>)}</div>
+        }
+      </div>
+    </div>
+  );
+}
+
+// ─── DETAIL ────────────────────────────────────────────────────────────────
+function DetailPage({ hotel, setScreen, user, onLoginNeeded, showToast }) {
+  const [rooms, setRooms] = useState([]);
+  const [selectedRoom, setSelectedRoom] = useState(null);
+  const [photos, setPhotos] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!hotel) return;
+    Promise.all([
+      sb.from('rooms').select('*').eq('hotel_id', hotel.id).eq('actif', true).gt('nb_disponibles', 0),
+      sb.from('hotel_photos').select('*').eq('hotel_id', hotel.id).order('ordre')
+    ]).then(([{data: r}, {data: p}]) => {
+      setRooms(r || []);
+      setPhotos(p || []);
+      if (r && r.length > 0) setSelectedRoom(r[0]);
+      setLoading(false);
+    });
+  }, [hotel?.id]);
+
+  if (!hotel) return null;
+  const photo = photos[0]?.url;
+  const amenityIcons = {'Piscine':'🏊','Wi-Fi':'📶','Spa':'🧖','Restaurant':'🍽️','Parking':'🅿️','Gym':'🏋️','Plage privée':'🏖️','Bar':'🍹','Animation':'🎭'};
+
+  const handleBook = () => {
+    if (!user) { onLoginNeeded(); return; }
+    if (!selectedRoom) { showToast('Sélectionnez une chambre', 'error'); return; }
+    setScreen('payment');
+  };
+
+  return (
+    <div className="page">
+      <div className="detail-page">
+        <div className={`detail-hero ${getImgClass(0)}`}>
+          {photo ? <img src={photo} alt={hotel.nom}/> : <span style={{fontSize:80}}>{getEmoji(0)}</span>}
+          <div className="detail-hero-overlay"></div>
+          <div className="detail-back" onClick={() => setScreen('results')}>← Retour</div>
+        </div>
+        <div className="detail-body">
+          <div className="detail-top fade-up">
+            <div>
+              <div className="detail-name">{hotel.nom}</div>
+              <div className="detail-meta">
+                <span className="detail-stars">{"★".repeat(hotel.etoiles||4)}</span>
+                <span className="detail-city">📍 {hotel.ville}</span>
+              </div>
+            </div>
+            {selectedRoom && (
+              <div className="detail-price-box">
+                <div className="detail-price-was">{selectedRoom.prix_original} TND</div>
+                <div className="detail-price-now">{selectedRoom.prix_vago}</div>
+                <div className="detail-price-night">TND / nuit</div>
+                <div className="detail-discount-badge">-{getDiscount(selectedRoom.prix_original, selectedRoom.prix_vago)}%</div>
+              </div>
+            )}
+          </div>
+
+          {hotel.amenities?.length > 0 && (
+            <div className="detail-tags fade-up-1">
+              {hotel.amenities.map(a => <span key={a} className="detail-tag">{amenityIcons[a]||'✓'} {a}</span>)}
+            </div>
+          )}
+
+          {hotel.amenities?.length > 0 && (
+            <div className="detail-amenities fade-up-2">
+              {hotel.amenities.slice(0,6).map(a => (
+                <div key={a} className="amenity-box">
+                  <div className="amenity-box-icon">{amenityIcons[a]||'✓'}</div>
+                  <div>{a}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {!loading && rooms.length > 0 && (
+            <div className="rooms-section fade-up-3">
+              <div className="rooms-title">Chambres disponibles ce soir</div>
+              {rooms.map(r => (
+                <div key={r.id} className={`room-option ${selectedRoom?.id===r.id?'selected':''}`} onClick={() => setSelectedRoom(r)}>
+                  <div>
+                    <div className="room-type">{r.type_chambre}</div>
+                    <div className="room-dispo">⚡ {r.nb_disponibles} restante{r.nb_disponibles>1?'s':''}</div>
+                  </div>
+                  <div className="room-price">
+                    <div className="room-price-old">{r.prix_original} TND</div>
+                    <div className="room-price-new">{r.prix_vago} TND</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {rooms.length > 0 && (
+            <div className="detail-urgency fade-up-3">
+              <div className="urgency-dot"></div>
+              <div className="urgency-text">
+                <strong>{rooms.reduce((s,r)=>s+r.nb_disponibles,0)} chambres restantes ce soir</strong><br/>
+                Offre last minute · expire cette nuit
+              </div>
+            </div>
+          )}
+
+          <button className="detail-book-btn fade-up-4" onClick={handleBook} disabled={rooms.length===0}>
+            {rooms.length===0 ? 'Complet ce soir' : `Réserver — ${selectedRoom?.prix_vago||'—'} TND`}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── PAYMENT ───────────────────────────────────────────────────────────────
+function PaymentPage({ hotel, room, setScreen, onSuccess, showToast, user }) {
+  const [method, setMethod] = useState('carte');
+  const [loading, setLoading] = useState(false);
+  const [form, setForm] = useState({ card:'', expiry:'', cvv:'', name: user?.nom||'' });
+  const set = k => e => setForm(f => ({...f, [k]: e.target.value}));
+
+  const handlePay = async () => {
+    if (!form.card || !form.expiry || !form.cvv) { showToast('Remplissez tous les champs', 'error'); return; }
+    setLoading(true);
+    try {
+      // 1. Créer la réservation
+      const { data: resa, error: resaErr } = await sb.from('reservations').insert({
+        user_id: user.id, room_id: room.id,
+        montant: room.prix_vago,
+        date_sejour: new Date().toISOString().split('T')[0]
+      }).select().single();
+      if (resaErr) throw resaErr;
+
+      // 2. Enregistrer le paiement
+      const { error: payErr } = await sb.from('payments').insert({
+        reservation_id: resa.id, montant: room.prix_vago,
+        methode: method, statut: 'paye',
+        provider_ref: 'DEMO-' + Date.now()
+      });
+      if (payErr) throw payErr;
+
+      // 3. Confirmer la réservation
+      await sb.from('reservations').update({ statut: 'confirmee' }).eq('id', resa.id);
+
+      // 4. Décrémenter les chambres
+      await sb.from('rooms').update({ nb_disponibles: Math.max(0, room.nb_disponibles-1) }).eq('id', room.id);
+
+      onSuccess(resa);
+      showToast('Paiement confirmé ! 🎉', 'success');
+      setScreen('confirm');
+    } catch(e) { showToast(e.message, 'error'); }
+    finally { setLoading(false); }
+  };
+
+  if (!hotel || !room) return null;
+  return (
+    <div className="page">
+      <div className="payment-page">
+        <div className="fade-up">
+          <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:20,cursor:'pointer',color:'var(--text3)',fontSize:13}} onClick={() => setScreen('detail')}>← Retour</div>
+          <div className="payment-title">Paiement</div>
+          <div className="payment-sub">Finalisez votre réservation en toute sécurité</div>
+        </div>
+        <div className="pay-summary fade-up-1">
+          <div>
+            <div className="pay-sum-hotel">{hotel.nom} {"★".repeat(hotel.etoiles||4)}</div>
+            <div className="pay-sum-info">{room.type_chambre} · Ce soir · 1 nuit</div>
+          </div>
+          <div className="pay-sum-price">{room.prix_vago} TND</div>
+        </div>
+        <div className="pay-section fade-up-2">
+          <div className="pay-section-label">Méthode de paiement</div>
+          <div className="pay-methods">
+            {[['carte','💳','Carte'],['d17','📱','D17'],['virement','🏦','Virement']].map(([k,icon,label]) => (
+              <div key={k} className={`pay-method ${method===k?'active':''}`} onClick={() => setMethod(k)}>
+                <div className="pay-method-icon">{icon}</div>
+                <div className="pay-method-label">{label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="pay-section fade-up-3">
+          <div className="pay-section-label">Détails de la carte</div>
+          <div className="pay-form">
+            <div className="pay-field"><div className="pay-field-label">Numéro de carte</div><input placeholder="1234 5678 9012 3456" value={form.card} onChange={set('card')}/></div>
+            <div className="pay-field-group">
+              <div className="pay-field"><div className="pay-field-label">Expiration</div><input placeholder="MM / AA" value={form.expiry} onChange={set('expiry')}/></div>
+              <div className="pay-field"><div className="pay-field-label">CVV</div><input type="password" placeholder="•••" value={form.cvv} onChange={set('cvv')}/></div>
+            </div>
+            <div className="pay-field"><div className="pay-field-label">Nom sur la carte</div><input placeholder="Mohamed Ben Ali" value={form.name} onChange={set('name')}/></div>
+          </div>
+        </div>
+        <div className="pay-secure fade-up-4">
+          <span>🔒</span><span className="pay-secure-text">Paiement 100% sécurisé · SSL 256-bit</span>
+        </div>
+        <button className="pay-btn fade-up-5" onClick={handlePay} disabled={loading}>
+          {loading ? 'Traitement en cours...' : `Payer ${room.prix_vago} TND maintenant`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── CONFIRM ───────────────────────────────────────────────────────────────
+function ConfirmPage({ hotel, room, reservation, setScreen }) {
+  if (!hotel || !room) return null;
+  const today = new Date();
+  const tomorrow = new Date(today); tomorrow.setDate(today.getDate()+1);
+  const fmt = d => d.toLocaleDateString('fr-FR',{day:'numeric',month:'long'});
+  const ref = reservation?.reference || 'VGO-' + Math.floor(1000+Math.random()*9000) + '-TN';
+
+  return (
+    <div className="page">
+      <div className="confirm-page">
+        <div className="confirm-icon">✓</div>
+        <div className="confirm-title fade-up">Réservation confirmée !</div>
+        <div className="confirm-sub fade-up-1">Votre chambre est réservée. Un email de confirmation a été envoyé.</div>
+        <div className="confirm-ref fade-up-2">
+          <div className="confirm-ref-label">Référence</div>
+          <div className="confirm-ref-code">{ref}</div>
+        </div>
+        <div className="confirm-details fade-up-3">
+          <div className="confirm-row"><span className="confirm-key">Hôtel</span><span className="confirm-val">{hotel.nom}</span></div>
+          <div className="confirm-row"><span className="confirm-key">Chambre</span><span className="confirm-val">{room.type_chambre}</span></div>
+          <div className="confirm-row"><span className="confirm-key">Check-in</span><span className="confirm-val">{fmt(today)}, {room.check_in_heure||'15:00'}</span></div>
+          <div className="confirm-row"><span className="confirm-key">Check-out</span><span className="confirm-val">{fmt(tomorrow)}, {room.check_out_heure||'11:00'}</span></div>
+          <div className="confirm-row"><span className="confirm-key">Montant payé</span><span className="confirm-val" style={{color:'var(--orange)',fontWeight:700}}>{room.prix_vago} TND</span></div>
+        </div>
+        <div className="fade-up-4">
+          <button className="confirm-btn-primary">🎫 Voir mon billet · QR Code</button>
+          <button className="confirm-btn-secondary" onClick={() => setScreen('home')}>Retour à l'accueil</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── APP ───────────────────────────────────────────────────────────────────
+function App() {
+  const [screen, setScreen] = useState('home');
+  const [query, setQuery] = useState('Toute la Tunisie');
+  const [selectedHotel, setSelectedHotel] = useState(null);
+  const [selectedRoom, setSelectedRoom] = useState(null);
+  const [user, setUser] = useState(null);
+  const [showAuth, setShowAuth] = useState(false);
+  const [reservation, setReservation] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const showToast = (msg, type='error') => setToast({ msg, type });
+  const goTo = s => { setScreen(s); window.scrollTo(0,0); };
+
+  useEffect(() => {
+    sb.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
+        sb.from('profiles').select('*').eq('id', session.user.id).single()
+          .then(({ data }) => setUser({ ...session.user, ...data }));
+      }
+    });
+    const { data: { subscription } } = sb.auth.onAuthStateChange((_event, session) => {
+      if (!session) setUser(null);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleLogout = async () => {
+    await sb.auth.signOut();
+    setUser(null);
+    showToast('À bientôt !', 'success');
+    goTo('home');
+  };
+
+  // Quand on va au paiement, récupérer la chambre sélectionnée depuis la page détail
+  const handleGoToPayment = () => goTo('payment');
+
+  return (
+    <>
+      <Nav screen={screen} setScreen={goTo} user={user} onLoginClick={() => setShowAuth(true)} onLogout={handleLogout}/>
+
+      {screen==='home'    && <HomePage setScreen={goTo} setQuery={setQuery} setSelectedHotel={setSelectedHotel} showToast={showToast}/>}
+      {screen==='results' && <ResultsPage query={query} setScreen={goTo} setSelectedHotel={h => {setSelectedHotel(h); goTo('detail');}} showToast={showToast}/>}
+      {screen==='detail'  && <DetailPage hotel={selectedHotel} setScreen={s => { if(s==='payment' && selectedHotel?.rooms?.[0]) setSelectedRoom(selectedHotel.rooms[0]); goTo(s); }} user={user} onLoginNeeded={() => setShowAuth(true)} showToast={showToast}/>}
+      {screen==='payment' && <PaymentPage hotel={selectedHotel} room={selectedRoom || selectedHotel?.rooms?.[0]} setScreen={goTo} onSuccess={r => setReservation(r)} showToast={showToast} user={user}/>}
+      {screen==='confirm' && <ConfirmPage hotel={selectedHotel} room={selectedRoom || selectedHotel?.rooms?.[0]} reservation={reservation} setScreen={goTo}/>}
+
+      {showAuth && <AuthModal onClose={() => setShowAuth(false)} onSuccess={u => setUser(u)} showToast={showToast}/>}
+      {toast && <Toast msg={toast.msg} type={toast.type} onClose={() => setToast(null)}/>}
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
